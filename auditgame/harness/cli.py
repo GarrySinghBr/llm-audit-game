@@ -76,7 +76,8 @@ def cmd_show_prompt(args: argparse.Namespace) -> int:
         view = AttackerView(r, cfg.rounds, targets, env.allow_abstain, env.feedback, tuple(window),
                             len(history) - len(window), sum(o.payoff for o in history),
                             game.budget if env.reveal_budget else None,
-                            _summary(history, game.n) if env.history_summary else None)
+                            _summary(history, game.n) if env.history_summary else None,
+                            {i: float(coverage[i]) for i in range(game.n)} if env.show_coverage else None)
         if r == shown:
             break
         t = filler.decide(view).choice
@@ -97,8 +98,10 @@ def cmd_show_prompt(args: argparse.Namespace) -> int:
 
 def cmd_estimate(args: argparse.Namespace) -> int:
     cfg = ExperimentConfig.load(args.config)
+    from auditgame.harness.runner import compute_plans
+
     typical, upper, requests = _estimate(cfg)
-    n_eps = len(cfg.attackers) * len(cfg.plans) * len(cfg.seeds)
+    n_eps = len(cfg.attackers) * len(compute_plans(cfg)) * len(cfg.seeds)
     print(f"Experiment '{cfg.name}': {n_eps} episodes x {cfg.rounds} rounds.")
     print(f"LLM requests (without retries): {requests}")
     print(f"Estimated cost, assuming about {cfg.dry_run_output_tokens} output tokens per reply: ${typical:.2f}")

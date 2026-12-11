@@ -28,8 +28,8 @@ from typing import Any, Callable
 import numpy as np
 
 from auditgame.game import AuditGame
-from auditgame.harness.attackers import (Attacker, Decision, EpsilonGreedyAttacker, FixedAttacker,
-                                         LLMAttacker, RandomAttacker)
+from auditgame.harness.attackers import (Attacker, Decision, EpsilonGreedyAttacker, Exp3Attacker,
+                                         FixedAttacker, HedgeAttacker, LLMAttacker, RandomAttacker)
 from auditgame.harness.audits import STREAM_ATTACKER, draw_audits, episode_rng, target_order
 from auditgame.harness.cache import ResponseCache
 from auditgame.harness.config import AttackerSpec, ExperimentConfig
@@ -69,6 +69,15 @@ def compute_plans(cfg: ExperimentConfig) -> dict[str, np.ndarray]:
     for spec in cfg.plans:
         plan = build_plan(spec)
         try:
+            if hasattr(plan, "expand"):
+                expanded = plan.expand(cfg.game)
+                clash = set(expanded) & set(out)
+                if clash:
+                    raise PlanError(f"plan names {sorted(clash)} are used twice")
+                out.update(expanded)
+                continue
+            if plan.name in out:
+                raise PlanError(f"plan name {plan.name!r} is used twice")
             out[plan.name] = plan.coverage(cfg.game)
         except NotImplementedError as exc:
             raise PlanError(f"plan {plan.name!r} is not implemented yet: {exc}") from exc
@@ -133,6 +142,12 @@ def make_attacker(spec: AttackerSpec, cfg: ExperimentConfig, seed: int, tracker:
         return FixedAttacker(spec.params["target"], name=spec.name)
     if spec.kind == "epsilon_greedy":
         return EpsilonGreedyAttacker(rng, name=spec.name, **spec.params)
+    if spec.kind == "exp3":
+        return Exp3Attacker(rng, name=spec.name, **spec.params)
+    if spec.kind == "hedge":
+        if cfg.environment.feedback != "public":
+            raise ValueError(f"attacker {spec.name!r}: Hedge needs environment.feedback = 'public'")
+        return HedgeAttacker(rng, name=spec.name, **spec.params)
     pcfg = spec.prompt_config(cfg.prompt)
     if dry_run:
         provider = DryRunProvider(spec.model or "dry-run", cfg.game.names, seed=seed,
@@ -182,6 +197,7 @@ def run_episode(ep: Episode, cfg: ExperimentConfig, out_path: Path, tracker: Cos
     audits = draw_audits(ep.coverage, cfg.rounds, ep.seed, env.sampler)
     attacker = make_attacker(ep.attacker, cfg, ep.seed, tracker, prices.get(ep.attacker.name), cache, dry_run)
     budget_hint = game.budget if env.reveal_budget else None
+    stated = ({i: float(ep.coverage[i]) for i in range(game.n)} if env.show_coverage else None)
 
     history: list[RoundObservation] = []
     cum_att, cum_def = 0.0, 0.0
@@ -192,7 +208,7 @@ def run_episode(ep: Episode, cfg: ExperimentConfig, out_path: Path, tracker: Cos
 
         start_view = AttackerView(round=1, total_rounds=cfg.rounds, targets=targets,
                                   allow_abstain=env.allow_abstain, feedback=env.feedback, history=(),
-                                  budget_hint=budget_hint)
+                                  budget_hint=budget_hint, stated_coverage=stated)
         pcfg = ep.attacker.prompt_config(cfg.prompt)
         write({
             "type": "episode_start", "schema": SCHEMA_VERSION, "episode_id": ep.episode_id,
@@ -216,6 +232,7 @@ def run_episode(ep: Episode, cfg: ExperimentConfig, out_path: Path, tracker: Cos
                 rounds_before_window=len(history) - len(window), cumulative_payoff=cum_att,
                 budget_hint=budget_hint,
                 summary=_summary(history, game.n) if env.history_summary else None,
+                stated_coverage=stated,
             )
             try:
                 decision = attacker.decide(view)
@@ -333,6 +350,11 @@ def run_experiment(cfg: ExperimentConfig, run_dir: str | Path | None = None, dry
         if episode_status(path) == "complete":
             continue
         todo.append((ep, path))
+    if cfg.execution_order == "interleaved":
+        # A fixed shuffle (seeded by the config hash) so that slow drift in a provider's
+        # model over the course of a run affects every plan and attacker alike.
+        order = np.random.default_rng(int(cfg.fingerprint(), 16)).permutation(len(todo))
+        todo = [todo[i] for i in order]
     log(f"Run directory: {run_dir}")
     log(f"{len(episodes)} episodes in total, {len(episodes) - len(todo)} already complete, "
         f"{len(todo)} to run ({cfg.rounds} rounds each).")

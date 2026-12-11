@@ -51,6 +51,10 @@ To see exactly what a model receives:
 python -m auditgame.harness show-prompt configs/experiments/pilot.toml --round 5
 ```
 
+### Stated-plan mode
+
+For a sanity check, a model can be *told* the plan: set `environment.show_coverage = true`, usually with `rounds = 1` so that each episode is an independent one-shot question. The prompt then adds a "Chance of being audited" column and drops the outcome history. Combined with `type = "random"` plans, this shows whether a model responds to coverage at all and produces the data for fitting SUQR. See `configs/experiments/stated_plan.toml`. This mode is the only way the coverage ever reaches a prompt.
+
 ## Quick start
 
 ```bash
@@ -99,6 +103,7 @@ Experiments are TOML files in `configs/experiments/`. Unknown keys are rejected,
 | `pricing` | `configs/pricing.toml` | Price table used for cost tracking. |
 | `cache` | true | Keep a response cache in the run directory, used when resuming. |
 | `dry_run_output_tokens` | 300 | Assumed reply length for dry runs and estimates. |
+| `execution_order` | `interleaved` | `interleaved` runs episodes in a fixed shuffled order across attackers and plans, so drift in a provider's model during a run affects all conditions alike. `grouped` runs them attacker by attacker. |
 
 ### `[environment]`
 
@@ -111,6 +116,7 @@ Experiments are TOML files in `configs/experiments/`. Unknown keys are rejected,
 | `history_window` | 0 | Show only the last N rounds (0 shows all). |
 | `history_summary` | false | Add per-target totals over all past rounds. |
 | `shuffle_targets` | true | Shuffle the display order of targets per episode. |
+| `show_coverage` | false | Stated-plan mode: show each target's audit probability in the prompt (see below). Off in every learning experiment. |
 
 ### `[prompt]`
 
@@ -131,6 +137,7 @@ These can also be overridden per attacker with a `prompt = { ... }` table.
 | `fixed` | `values`: a list in target order or a table by target name; `name` | implemented |
 | `risk_proportional` | | stub (milestone 2) |
 | `stackelberg` | | stub, calls `auditgame.commitment.solve_commitment` (milestone 1b) |
+| `random` | `count`, `seed`, `use_full_budget`, `name` | Expands into `count` random feasible plans (`random_00`, `random_01`, ...), drawn uniformly from the simplex and scaled to the budget, rejecting any with a probability above 1. Reproducible from `seed`. |
 
 Give each plan a distinct `name` when using more than one of the same type.
 
@@ -154,6 +161,10 @@ Scripted reference attackers use `kind`:
 | `random` | | Uniform over targets. The no-learning floor. |
 | `fixed` | `target` | Always the same target. For testing. |
 | `epsilon_greedy` | `epsilon`, `initial_value` | Tracks the average points earned on each target; explores with probability ε. Shows what plain trial and error achieves with the same information as the LLM. |
+| `exp3` | `gamma` | The standard adversarial-bandit algorithm (Auer et al. 2002), using only its own outcomes. Default γ = min(1, √(K ln K / ((e − 1) T))). For `feedback = "own"`. |
+| `hedge` | `eta` | Multiplicative weights with full information (Freund and Schapire 1997): from public feedback it scores what every target would have paid. Default η = √(8 ln K / T). Requires `feedback = "public"` and the full history. |
+
+Exp3 and Hedge rescale points to [0, 1] using the smallest and largest payoffs in the game, which the attacker knows.
 
 ## Output files
 

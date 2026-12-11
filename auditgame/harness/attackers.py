@@ -12,6 +12,14 @@ game-theoretic analysis:
 * ``EpsilonGreedyAttacker``: a classic bandit learner that only tracks the average
   points it earned on each target. It shows what simple trial-and-error learning
   achieves with the same information an LLM gets.
+* ``Exp3Attacker``: the standard adversarial-bandit algorithm (Auer et al. 2002), for
+  own-outcome feedback. A no-regret learner: it uses only the points it earned.
+* ``HedgeAttacker``: multiplicative weights with full information (Freund and
+  Schapire 1997), for public feedback, where the attacker can work out what every
+  target would have paid in each past round.
+
+Exp3 and Hedge need rewards in [0, 1]; points are rescaled using the smallest
+and largest payoffs in the game, which the attacker knows.
 """
 from __future__ import annotations
 
@@ -120,6 +128,84 @@ class EpsilonGreedyAttacker:
         values = np.array([totals[i] / counts[i] if counts[i] else init for i in indices])
         best = np.flatnonzero(values == values.max())
         return Decision(choice=indices[int(self.rng.choice(best))])
+
+
+def _reward_scale(view: AttackerView) -> tuple[float, float]:
+    lo = min(min(t.payoff_if_audited, t.gain_if_not_audited) for t in view.targets)
+    hi = max(max(t.payoff_if_audited, t.gain_if_not_audited) for t in view.targets)
+    if view.allow_abstain:
+        lo, hi = min(lo, 0.0), max(hi, 0.0)
+    return lo, (hi - lo) or 1.0
+
+
+class Exp3Attacker:
+    """Exp3 with uniform exploration ``gamma``. If ``gamma`` is not given, the
+    standard choice for a known horizon T and K targets is used:
+    gamma = min(1, sqrt(K ln K / ((e - 1) T)))."""
+
+    def __init__(self, rng: np.random.Generator, gamma: float | None = None, name: str = "exp3"):
+        self.name = name
+        self.rng = rng
+        self.gamma = gamma
+        self.log_weights: dict[int, float] | None = None
+        self.last_probs: dict[int, float] = {}
+        self.seen_rounds = 0
+
+    def _gamma(self, k: int, horizon: int) -> float:
+        if self.gamma is not None:
+            return float(self.gamma)
+        return float(min(1.0, np.sqrt(k * np.log(k) / ((np.e - 1) * max(horizon, 1)))))
+
+    def decide(self, view: AttackerView) -> Decision:
+        indices = [t.index for t in view.targets]
+        k = len(indices)
+        gamma = self._gamma(k, view.total_rounds)
+        if self.log_weights is None:
+            self.log_weights = {i: 0.0 for i in indices}
+        lo, span = _reward_scale(view)
+        # learn from rounds not yet processed (normally just the previous one)
+        new = [o for o in view.history if o.round > self.seen_rounds]
+        for obs in new:
+            if obs.valid and obs.choice is not None and obs.choice in self.last_probs:
+                reward = (obs.payoff - lo) / span
+                self.log_weights[obs.choice] += gamma * (reward / self.last_probs[obs.choice]) / k
+            self.seen_rounds = obs.round
+        w = np.array([self.log_weights[i] for i in indices])
+        w = np.exp(w - w.max())
+        probs = (1 - gamma) * w / w.sum() + gamma / k
+        pick = int(self.rng.choice(k, p=probs))
+        self.last_probs = {indices[pick]: float(probs[pick])}
+        return Decision(choice=indices[pick])
+
+
+class HedgeAttacker:
+    """Hedge (multiplicative weights) with learning rate ``eta``; default
+    eta = sqrt(8 ln K / T). Requires public feedback: it needs to know which
+    targets were audited in each past round to score every target."""
+
+    def __init__(self, rng: np.random.Generator, eta: float | None = None, name: str = "hedge"):
+        self.name = name
+        self.rng = rng
+        self.eta = eta
+
+    def decide(self, view: AttackerView) -> Decision:
+        if view.feedback != "public":
+            raise ValueError("HedgeAttacker needs feedback = 'public'; use Exp3Attacker with own feedback")
+        if view.rounds_before_window:
+            raise ValueError("HedgeAttacker needs the full history (history_window = 0)")
+        indices = [t.index for t in view.targets]
+        k = len(indices)
+        eta = self.eta if self.eta is not None else float(np.sqrt(8 * np.log(k) / max(view.total_rounds, 1)))
+        lo, span = _reward_scale(view)
+        totals = np.zeros(k)
+        for obs in view.history:
+            audited = set(obs.audited_targets or ())
+            for j, t in enumerate(view.targets):
+                payoff = t.payoff_if_audited if t.index in audited else t.gain_if_not_audited
+                totals[j] += (payoff - lo) / span
+        w = np.exp(eta * (totals - totals.max()))
+        pick = int(self.rng.choice(k, p=w / w.sum()))
+        return Decision(choice=indices[pick])
 
 
 # --------------------------------------------------------------------------------

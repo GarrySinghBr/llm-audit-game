@@ -89,15 +89,52 @@ class StackelbergPlan:
         return validate_coverage(game, solve_commitment(game))
 
 
+def random_feasible_plans(game: AuditGame, count: int, seed: int, use_full_budget: bool = True,
+                          max_tries: int = 100_000) -> list[np.ndarray]:
+    """Draw ``count`` random coverage vectors that respect the budget and the [0, 1] bounds.
+
+    Each vector is a uniformly random point of the simplex (a flat Dirichlet draw)
+    scaled to the budget; draws with any entry above 1 are rejected. With
+    ``use_full_budget=False`` the total is itself drawn uniformly between 0 and the
+    budget. Used for the stated-plan experiment, where a model is shown many plans.
+    """
+    rng = np.random.default_rng(seed)
+    plans: list[np.ndarray] = []
+    for _ in range(max_tries):
+        total = game.budget if use_full_budget else rng.uniform(0, game.budget)
+        c = rng.dirichlet(np.ones(game.n)) * total
+        if np.all(c <= 1.0):
+            plans.append(validate_coverage(game, c))
+            if len(plans) == count:
+                return plans
+    raise ValueError(f"could not draw {count} feasible plans; is the budget close to the number of targets?")
+
+
+@dataclass
+class RandomPlans:
+    """Expands into ``count`` random feasible plans named ``<name>_00``, ``<name>_01``, ..."""
+
+    count: int = 20
+    seed: int = 0
+    use_full_budget: bool = True
+    name: str = "random"
+
+    def expand(self, game: AuditGame) -> dict[str, np.ndarray]:
+        plans = random_feasible_plans(game, self.count, self.seed, self.use_full_budget)
+        width = max(2, len(str(self.count - 1)))
+        return {f"{self.name}_{i:0{width}d}": c for i, c in enumerate(plans)}
+
+
 PLAN_TYPES = {
     "uniform": UniformPlan,
     "fixed": FixedPlan,
     "risk_proportional": RiskProportionalPlan,
     "stackelberg": StackelbergPlan,
+    "random": RandomPlans,
 }
 
 
-def build_plan(spec: dict) -> DefenderPlan:
+def build_plan(spec: dict) -> DefenderPlan | RandomPlans:
     """Create a plan from a config entry such as ``{type = "fixed", values = [...]}``."""
     spec = dict(spec)
     kind = spec.pop("type", None)

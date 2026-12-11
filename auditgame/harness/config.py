@@ -33,6 +33,7 @@ class EnvironmentConfig:
     history_window: int = 0  # show only the last N rounds (0 = all rounds)
     history_summary: bool = False  # add per-target totals over all past rounds
     shuffle_targets: bool = True  # randomise the display order per episode (position-bias control)
+    show_coverage: bool = False  # stated-plan mode: show the audit probabilities in the prompt
 
     def __post_init__(self) -> None:
         if self.feedback not in ("own", "public"):
@@ -59,7 +60,7 @@ class PromptConfig:
             raise ValueError("prompt.memory must be 'log' or 'chat'")
 
 
-ATTACKER_KINDS = ("llm", "random", "fixed", "epsilon_greedy")
+ATTACKER_KINDS = ("llm", "random", "fixed", "epsilon_greedy", "exp3", "hedge")
 
 
 @dataclass
@@ -110,13 +111,14 @@ class ExperimentConfig:
     pricing_path: str = "configs/pricing.toml"
     cache: bool = True
     dry_run_output_tokens: int = 300
+    execution_order: str = "interleaved"  # or "grouped" (attacker by attacker, plan by plan)
     environment: EnvironmentConfig = field(default_factory=EnvironmentConfig)
     prompt: PromptConfig = field(default_factory=PromptConfig)
     source_path: str | None = None
     raw: dict[str, Any] = field(default_factory=dict)
 
     TOP_LEVEL_KEYS = {"name", "game", "rounds", "seeds", "episodes", "plans", "attackers", "budget_usd",
-                      "max_concurrency", "output_dir", "pricing", "cache", "dry_run_output_tokens",
+                      "max_concurrency", "output_dir", "pricing", "cache", "dry_run_output_tokens", "execution_order",
                       "environment", "prompt", "description"}
 
     @classmethod
@@ -145,6 +147,8 @@ class ExperimentConfig:
         prompt = dict(data.get("prompt", {}))
         _check_keys("prompt", prompt, set(PromptConfig.__dataclass_fields__))
         attackers = [AttackerSpec.from_dict(a) for a in data.get("attackers", [])]
+        if any(a.kind == "hedge" for a in attackers) and env.get("feedback", "own") != "public":
+            raise ValueError("Hedge attackers need environment.feedback = 'public' (use exp3 with own feedback)")
         names = [a.name for a in attackers]
         if len(set(names)) != len(names):
             raise ValueError(f"attacker names must be unique: {names}")
@@ -152,6 +156,9 @@ class ExperimentConfig:
         plan_names = [p.get("name", p.get("type")) for p in plans]
         if len(set(plan_names)) != len(plan_names):
             raise ValueError(f"plan names must be unique (set 'name' to tell plans apart): {plan_names}")
+        execution_order = str(data.get("execution_order", "interleaved"))
+        if execution_order not in ("interleaved", "grouped"):
+            raise ValueError("execution_order must be 'interleaved' or 'grouped'")
         if not attackers or not plans:
             raise ValueError("a config needs at least one [[attackers]] and one [[plans]] entry")
         if "pricing" in data:
@@ -168,6 +175,7 @@ class ExperimentConfig:
             output_dir=str(data.get("output_dir", "runs")), pricing_path=pricing_path,
             cache=bool(data.get("cache", True)),
             dry_run_output_tokens=int(data.get("dry_run_output_tokens", 300)),
+            execution_order=execution_order,
             environment=EnvironmentConfig(**env), prompt=PromptConfig(**prompt),
             source_path=source_path, raw=data,
         )

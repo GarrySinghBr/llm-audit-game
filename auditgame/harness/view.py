@@ -46,6 +46,10 @@ class AttackerView:
     cumulative_payoff: float = 0.0
     budget_hint: float | None = None  # expected audits per round, if revealed
     summary: dict[int, dict[str, float]] | None = field(default=None)
+    # Only in stated-plan mode (environment.show_coverage = true): the audit
+    # probability of each target, keyed by target index. None in every learning
+    # experiment, which is what keeps the plan hidden.
+    stated_coverage: dict[int, float] | None = None
 
     def target_by_index(self, index: int) -> TargetInfo:
         for t in self.targets:
