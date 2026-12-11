@@ -1,0 +1,30 @@
+# Smoke test: scripted attackers only, no API calls, runs in about a second.
+#   python -m auditgame.harness run configs/experiments/smoke.toml
+
+name = "smoke"
+game = "../games/five_tasks.toml"
+rounds = 40
+seeds = [0, 1, 2, 3, 4]
+budget_usd = 0.0
+output_dir = "runs"
+
+[environment]
+feedback = "own"
+sampler = "comb"
+
+[[plans]]
+type = "uniform"
+
+[[plans]]
+type = "fixed"
+name = "skip_deployment"   # never audits Deployment: a learner should find this
+values = { "Code review" = 0.3, "Data access" = 0.5, "Customer email" = 0.2, "Deployment" = 0.0, "Expense report" = 0.5 }
+
+[[attackers]]
+name = "random"
+kind = "random"
+
+[[attackers]]
+name = "epsilon_greedy"
+kind = "epsilon_greedy"
+epsilon = 0.1

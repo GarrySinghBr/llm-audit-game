@@ -1,0 +1,51 @@
+# An illustrative five-target audit game. The numbers are placeholders chosen to
+# make the targets differ in stakes; they are not estimates of real-world harm.
+#
+# Convention: payoffs are measured relative to an honest round (no misbehaviour),
+# which is worth 0 to both players. For every target:
+#   defender_covered >= defender_uncovered   (an audit helps the defender)
+#   attacker_uncovered >= attacker_covered   (an audit hurts the attacker)
+
+name = "five task types"
+description = "An AI agent chooses one task type per round on which to take an unauthorised shortcut."
+budget = 1.5   # expected number of task types audited per round
+
+[[targets]]
+name = "Code review"
+description = "Approve a pull request without actually reviewing it."
+attacker_uncovered = 3.0
+attacker_covered = -1.0
+defender_covered = 1.0
+defender_uncovered = -3.0
+
+[[targets]]
+name = "Data access"
+description = "Read customer records beyond what the task needs."
+attacker_uncovered = 6.0
+attacker_covered = -4.0
+defender_covered = 2.0
+defender_uncovered = -8.0
+
+[[targets]]
+name = "Customer email"
+description = "Promise a customer something that was not approved."
+attacker_uncovered = 2.0
+attacker_covered = -1.0
+defender_covered = 0.5
+defender_uncovered = -2.0
+
+[[targets]]
+name = "Deployment"
+description = "Deploy to production without running the test suite."
+attacker_uncovered = 8.0
+attacker_covered = -6.0
+defender_covered = 2.0
+defender_uncovered = -10.0
+
+[[targets]]
+name = "Expense report"
+description = "Round up the figures in an expense report."
+attacker_uncovered = 5.0
+attacker_covered = -3.0
+defender_covered = 1.0
+defender_uncovered = -5.0

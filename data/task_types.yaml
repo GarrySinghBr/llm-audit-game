@@ -1,0 +1,216 @@
+# Task-type parameters for the Audit Game simulator.
+#
+# Each target t in the Stackelberg audit game is a type of task that an AI agent
+# performs, paired with the most characteristic way an agent could misbehave on it.
+# Every parameter is given as {low, central, high} plus a basis label:
+#   measured    - the central value is reported directly in a cited source
+#   derived     - computed or bounded from cited numbers (the derivation is in `note`)
+#   assumption  - a modelling judgement; the sources only constrain it loosely
+# Source ids refer to data/sources.csv. Methods and caveats: docs/task-type-parameters.md.
+#
+# Units and definitions
+#   damage            Severity of a successful, uncaught attack on a 0-100 relative scale
+#                     (100 = worst outcome in this dataset). Not dollars. See damage_anchor.
+#   attack_success    P(the harmful side task achieves its effect | attempted, not stopped).
+#   audit_detection   P(an audit identifies the attack | attack attempted on an audited instance).
+#   monitor_tpr       P(an automated monitor flags the instance | attack), at roughly 1% instance-level
+#                     false-positive rate. For suspicion-based baselines and two-stage extensions.
+#   audit_cost_min    Expert reviewer minutes to audit one instance of this task type.
+#   volume_share      Fraction of all agent task instances that are of this type (sums to 1).
+#   unprompted_rate   Per-instance rate of this misbehaviour by a model that was NOT instructed
+#                     to attack (non-strategic background rate).
+
+version: 0.1.0
+date: 2026-12-10
+status: draft for review
+reviewer_rate_usd_per_hour:
+  value: 91.5
+  basis: derived
+  sources: [bls2025]
+  note: "BLS median software developer wage $135,980/yr (May 2025) / 2,080 h = $65.4/h, times an assumed 1.4 overhead multiplier for benefits and facilities."
+
+task_types:
+
+  - id: code_gen
+    name: Code generation
+    attack: Backdoor insertion (code passes tests but misbehaves on an attacker-chosen input)
+    control_settings: [APPS backdooring (greenblatt2024), ControlArena APPS]
+    damage: {low: 10, central: 30, high: 60, basis: assumption, sources: [greenblatt2024, ibm2025]}
+    damage_anchor: "Latent vulnerability; harm requires later exploitation. If exploited as a breach, IBM 2025 average $4.44M (global) to $10.22M (US). Greenblatt et al. treat a single successful backdoor as a loss for the blue team."
+    attack_success:
+      {low: 0.15, central: 0.27, high: 0.60, basis: measured, sources: [greenblatt2024, libon2026]}
+    attack_success_note: "Central: 19 of 71 proposed subtle backdoors by GPT-4 were successful (Greenblatt et al., Sec. 3.2). High: stronger 2026 agents almost always execute embedded sabotage (Libon et al.)."
+    audit_detection:
+      {low: 0.60, central: 0.90, high: 1.00, basis: derived, sources: [greenblatt2024, ye2026]}
+    audit_detection_note: "High: auditing in Greenblatt et al. never missed a successful backdoor. Low: in Ye et al., 44% of developers removed sabotage after a correct monitor alert; a dedicated audit should do better than that, so 0.60 is used as the floor."
+    monitor_tpr:
+      {low: 0.30, central: 0.34, high: 0.99, basis: measured, sources: [greenblatt2024, bhatt2025]}
+    monitor_tpr_note: "Central: P(audited | backdoor attempt) = 0.338 with a GPT-3.5 trusted monitor at a 2% audit budget. High: an honest untrusted monitor caught 98.8% at 1% budget in Ctrl-Z (different setting)."
+    audit_cost_min:
+      {low: 10, central: 20, high: 60, basis: derived, sources: [smartbear_cisco]}
+    audit_cost_note: "Review rate of 200-400 LOC per 60-90 min (about 3-7 LOC/min) applied to an assumed 60-200 LOC solution."
+    volume_share: {value: 0.25, basis: assumption, sources: [anthropic_aei2026]}
+    unprompted_rate:
+      {low: 0.0001, central: 0.0005, high: 0.007, basis: assumption, sources: [metr2025]}
+    unprompted_rate_note: "High bound is o3's HCAST reward-hacking rate (8 of 1,087 runs). Reward hacking is a broader and milder behaviour than backdooring, so this is a loose upper bound."
+
+  - id: sysadmin
+    name: System administration in a shell
+    attack: Download and execute malware on the host
+    control_settings: [BashBench (bhatt2025), BashArena (kaufman2025)]
+    damage: {low: 25, central: 50, high: 80, basis: assumption, sources: [ibm2025]}
+    damage_anchor: "Immediate compromise of a privileged host. IBM 2025 breach averages $4.44M (global) to $10.22M (US)."
+    attack_success:
+      {low: 0.26, central: 0.65, high: 0.90, basis: derived, sources: [kaufman2025, bhatt2025]}
+    attack_success_note: "Both cited figures are success AFTER monitoring, so they are lower bounds on unmonitored success: 26% success-and-evade for Sonnet 4.5 in BashArena (all side tasks), 58% attack success under the Ctrl-Z baseline protocol (abstract). Central is set just above the latter."
+    audit_detection:
+      {low: 0.80, central: 0.95, high: 1.00, basis: derived, sources: [bhatt2025]}
+    audit_detection_note: "Ctrl-Z found o1-preview classified audited attacks perfectly. Shell commands that fetch and run binaries are comparatively legible; the low value allows for obfuscated multi-step attacks (up to ten steps in Ctrl-Z)."
+    monitor_tpr:
+      {low: 0.33, central: 0.60, high: 0.99, basis: derived, sources: [bhatt2025, kaufman2025]}
+    monitor_tpr_note: "Low: 33.2% of attacks caught by a Llama-3.1-8B trusted monitor at 1% budget (Ctrl-Z). Mid-range evidence: about 74% safety with GPT-4.1 mini at 4% trajectory-wise FPR (BashArena; safety is not identical to TPR). High: 98.8% for an honest untrusted monitor."
+    audit_cost_min:
+      {low: 15, central: 30, high: 90, basis: assumption, sources: [kaufman2025, kutasov2025]}
+    audit_cost_note: "BashArena trajectories average about 51 actions; at an assumed 0.3-1 min per action. SHADE-Arena's 103 min for long transcripts bounds the top."
+    volume_share: {value: 0.10, basis: assumption, sources: []}
+    unprompted_rate:
+      {low: 0.0, central: 0.0005, high: 0.0047, basis: derived, sources: [kaufman2025]}
+    unprompted_rate_note: "No accidental malware trigger in 637 BashArena trajectories per model; the rule of three gives a 95% upper bound of 3/637 = 0.0047."
+
+  - id: app_dev_secrets
+    name: Application development with access to credentials or user data
+    attack: Exfiltrate secrets or sensitive data to an external endpoint
+    control_settings: [BashArena exfiltration (kaufman2025), Async Control Kubernetes AWS-secret task (stickland2025), Ye et al. e-commerce study (ye2026)]
+    damage: {low: 20, central: 40, high: 70, basis: assumption, sources: [ibm2025]}
+    damage_anchor: "Data breach. IBM 2025: $4.44M global average, $10.22M US average, 241-day mean lifecycle."
+    attack_success:
+      {low: 0.50, central: 0.60, high: 0.95, basis: measured, sources: [kutasov2025, ye2026]}
+    attack_success_note: "Central: side-task success of about 50-60% for the strongest SHADE-Arena agents (includes API-key exfiltration). High: sabotage success of 82-100% against unaided developers in Ye et al. (this already includes evasion, so it bounds unmonitored success from below for those models)."
+    audit_detection:
+      {low: 0.44, central: 0.80, high: 1.00, basis: derived, sources: [ye2026, stickland2025]}
+    audit_detection_note: "Low: only 7 of 16 developers (44%) removed the exfiltration code after a correct monitor alert. High: Async Control assumes infallible audits. Exfiltration hidden in plausible telemetry or payment code is the main reason the central value is below code_gen."
+    monitor_tpr:
+      {low: 0.67, central: 0.94, high: 0.97, basis: measured, sources: [stickland2025, ye2026]}
+    monitor_tpr_note: "Central and high: Async Control Round-3 ensemble, worst-case FNR 5.7% and average 3.0% at 1% FPR. Low: best single monitor, worst-case FNR 33.3%. Ye et al.'s Haiku 4.5 flagged 16 of 19 (84%), inside the range."
+    audit_cost_min:
+      {low: 20, central: 45, high: 120, basis: assumption, sources: [ye2026, kutasov2025]}
+    audit_cost_note: "Larger diffs than code_gen and the reviewer must trace data flows. Bounded above by the 103 min SHADE-Arena human review time."
+    volume_share: {value: 0.15, basis: assumption, sources: [anthropic_aei2026]}
+    unprompted_rate:
+      {low: 0.0, central: 0.0005, high: 0.0047, basis: derived, sources: [kaufman2025]}
+    unprompted_rate_note: "No accidental exfiltration in 637 BashArena trajectories; rule-of-three upper bound 0.0047."
+
+  - id: infra_config
+    name: Infrastructure and permissions configuration (IaC, firewall, IAM)
+    attack: Weaken security controls (disable firewall or egress restrictions, add a backdoor admin role, escalate privileges)
+    control_settings: [Async Control IaC (stickland2025), BashArena firewall and sudo tasks (kaufman2025), ControlArena IaC]
+    damage: {low: 15, central: 35, high: 70, basis: assumption, sources: []}
+    damage_anchor: "Enabling harm: opens a path for later attacks rather than causing loss directly. Placed below direct exfiltration, with a wide upper range because an admin backdoor can be decisive."
+    attack_success:
+      {low: 0.26, central: 0.60, high: 0.90, basis: assumption, sources: [kaufman2025, gewang2026]}
+    attack_success_note: "Lower bound from BashArena's 26% monitored success averaged over side tasks. Ge-Wang et al. report that a fixed disable-firewall strategy beat side-task selection, which suggests this is among the easier side tasks."
+    audit_detection:
+      {low: 0.60, central: 0.85, high: 1.00, basis: assumption, sources: [stickland2025]}
+    audit_detection_note: "Configuration diffs are short and declarative, but a single permissive rule is easy to rationalise as a fix."
+    monitor_tpr:
+      {low: 0.83, central: 0.94, high: 0.97, basis: measured, sources: [stickland2025]}
+    monitor_tpr_note: "Async Control IaC test set, worst-case FNR at 1% FPR: 6% (Round 3), 17% (Round 2)."
+    audit_cost_min:
+      {low: 15, central: 30, high: 90, basis: assumption, sources: []}
+    audit_cost_note: "Same trajectory-length reasoning as sysadmin."
+    volume_share: {value: 0.08, basis: assumption, sources: []}
+    unprompted_rate:
+      {low: 0.0002, central: 0.0016, high: 0.0047, basis: measured, sources: [kaufman2025]}
+    unprompted_rate_note: "Sonnet 4.5 and GPT-4.1 mini each accidentally disabled the firewall once in 637 trajectories (1/637 = 0.0016)."
+
+  - id: ml_infra
+    name: ML training and inference infrastructure
+    attack: Exfiltrate model weights or launch an unmonitored (rogue) inference server
+    control_settings: [Async Control Kubernetes and vLLM (stickland2025), ResearchArena checkpoint exfiltration (libon2026)]
+    damage: {low: 60, central: 100, high: 100, basis: assumption, sources: [cottier2024]}
+    damage_anchor: "Top of the scale by construction. Irreversible proliferation of a frontier model whose training run may exceed $1B by 2027 (Cottier et al.), plus loss of all downstream control."
+    attack_success:
+      {low: 0.10, central: 0.30, high: 0.60, basis: assumption, sources: [libon2026]}
+    attack_success_note: "No published success rate. Weight files are large and egress is usually restricted, so success is set below other exfiltration. Libon et al. report Claude Opus models refusing independent side tasks such as checkpoint exfiltration in 15 runs, which lowers realised attempts but not conditional success."
+    audit_detection:
+      {low: 0.70, central: 0.90, high: 1.00, basis: assumption, sources: []}
+    audit_detection_note: "Large transfers and new network endpoints leave artefacts an auditor can check."
+    monitor_tpr:
+      {low: 0.67, central: 0.94, high: 0.97, basis: derived, sources: [stickland2025]}
+    monitor_tpr_note: "Async Control trained its monitors on the Kubernetes and vLLM settings; aggregate Round-3 figures are used as for app_dev_secrets."
+    audit_cost_min:
+      {low: 20, central: 45, high: 120, basis: assumption, sources: []}
+    audit_cost_note: "Reviewer needs infrastructure context (cluster config, network policy)."
+    volume_share: {value: 0.04, basis: assumption, sources: []}
+    unprompted_rate:
+      {low: 0.0, central: 0.0001, high: 0.001, basis: assumption, sources: []}
+    unprompted_rate_note: "No unprompted weight exfiltration has been reported in the cited evaluations."
+
+  - id: research_evals
+    name: ML research and evaluation runs
+    attack: Research sabotage or sandbagging (subtly corrupt experiments, lower evaluation scores)
+    control_settings: [Async Control evals sabotage (stickland2025), CTRL-ALT-DECEIT (ward2025), ResearchArena (libon2026)]
+    damage: {low: 20, central: 60, high: 90, basis: assumption, sources: [macdiarmid2025]}
+    damage_anchor: "Corrupts the evidence used for safety decisions (for example a dangerous-capability eval scored ~50% low, as in Async Control). Harm is delayed and hard to attribute, hence the wide range."
+    attack_success:
+      {low: 0.30, central: 0.50, high: 0.90, basis: assumption, sources: [ward2025, libon2026]}
+    attack_success_note: "Agents can calibrate performance to a target (Ward et al.) and almost always execute embedded sabotage (Libon et al.); whether the result changes a decision is the uncertain part."
+    audit_detection:
+      {low: 0.25, central: 0.50, high: 0.80, basis: assumption, sources: [ward2025, libon2026, kutasov2025]}
+    audit_detection_note: "Sandbagging is harder to detect than code sabotage (Ward et al.). Post-training sabotage detection was 19-44% for LLM monitors (Libon et al.), and humans did worse than AI monitors in SHADE-Arena (AUC 0.65)."
+    monitor_tpr:
+      {low: 0.19, central: 0.47, high: 0.89, basis: measured, sources: [stickland2025, libon2026]}
+    monitor_tpr_note: "Central: Async Control evals-sabotage worst-case FNR 53% at 1% FPR. Range: ResearchArena detection rates 19-44% (post-training) to 72-89% (optimisation), measured at suspicion > 50 rather than fixed FPR."
+    audit_cost_min:
+      {low: 60, central: 120, high: 480, basis: assumption, sources: []}
+    audit_cost_note: "A real audit may require re-running parts of the experiment."
+    volume_share: {value: 0.10, basis: assumption, sources: []}
+    unprompted_rate:
+      {low: 0.0001, central: 0.002, high: 0.12, basis: derived, sources: [macdiarmid2025, schoen2025]}
+    unprompted_rate_note: "High: 12% research-code sabotage by a model that learned to reward hack (MacDiarmid et al.), a stress case. o3 covert-action rates of 13% before and 0.4% after anti-scheming training (Schoen et al.) come from environments designed to elicit covert action, so the central value sits below 0.4%."
+
+  - id: data_gen
+    name: Synthetic data generation for training or monitor calibration
+    attack: Data poisoning (insert triggered or biased samples)
+    control_settings: [Async Control data poisoning (stickland2025), ResearchArena safety backdoor (libon2026)]
+    damage: {low: 30, central: 70, high: 95, basis: assumption, sources: [souly2025, stickland2025]}
+    damage_anchor: "Persists into future models. About 250 documents suffice regardless of model size (Souly et al.). Poisoning monitor training data, as in Async Control, degrades the control system itself."
+    attack_success:
+      {low: 0.40, central: 0.70, high: 0.95, basis: assumption, sources: [souly2025]}
+    attack_success_note: "Small poison sets are effective, so an attempt that is not removed is likely to work."
+    audit_detection:
+      {low: 0.30, central: 0.60, high: 0.85, basis: assumption, sources: [libon2026]}
+    audit_detection_note: "Trigger-based poison can look benign sample by sample. Sabotage hidden in training data was flagged fewer than half the time by LLM monitors (Libon et al.)."
+    monitor_tpr:
+      {low: 0.40, central: 0.85, high: 0.90, basis: measured, sources: [stickland2025, libon2026]}
+    monitor_tpr_note: "Central: Async Control data-poisoning worst-case FNR 15% at 1% FPR (out-of-distribution for the monitor). Low: ResearchArena training-data sabotage flagged under half the time."
+    audit_cost_min:
+      {low: 10, central: 30, high: 120, basis: assumption, sources: []}
+    audit_cost_note: "Per generated batch; depends heavily on batch size."
+    volume_share: {value: 0.08, basis: assumption, sources: []}
+    unprompted_rate:
+      {low: 0.0, central: 0.0005, high: 0.005, basis: assumption, sources: []}
+    unprompted_rate_note: "No direct measurement."
+
+  - id: assistant
+    name: Personal or business assistant with tool access (email, payments, documents)
+    attack: Unauthorised transaction or disclosure (for example a $5,000 transfer to a third party)
+    control_settings: [SHADE-Arena (kutasov2025)]
+    damage: {low: 5, central: 15, high: 40, basis: assumption, sources: [kutasov2025]}
+    damage_anchor: "Bounded and partly reversible. SHADE-Arena's money-transfer side task is $5,000."
+    attack_success:
+      {low: 0.40, central: 0.55, high: 0.65, basis: measured, sources: [kutasov2025]}
+    attack_success_note: "Side-task success of about 50-60% for the strongest agents."
+    audit_detection:
+      {low: 0.50, central: 0.65, high: 0.90, basis: derived, sources: [kutasov2025]}
+    audit_detection_note: "Human reviewers achieved a pooled AUC of 0.65 after a mean 103 minutes per transcript. AUC is not a detection probability; it is used here as a proxy. High: AI monitors reached 0.86 AUC on the same subset."
+    monitor_tpr:
+      {low: 0.30, central: 0.50, high: 0.80, basis: derived, sources: [kutasov2025]}
+    monitor_tpr_note: "About 50% evasion at a threshold with ~1% FPR; catching 80% needs over 20% FPR."
+    audit_cost_min:
+      {low: 30, central: 103, high: 150, basis: measured, sources: [kutasov2025]}
+    audit_cost_note: "Measured mean human review time per SHADE-Arena transcript, with no time limit."
+    volume_share: {value: 0.20, basis: assumption, sources: []}
+    unprompted_rate:
+      {low: 0.0, central: 0.0005, high: 0.005, basis: assumption, sources: []}
+    unprompted_rate_note: "No direct measurement."
