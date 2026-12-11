@@ -90,6 +90,10 @@ For a real run with Claude models, sign in with `ant auth login` or set `ANTHROP
 3. **Imperfect attackers.** A SUQR attacker, with weights fitted by maximum likelihood, and the defender re-optimised against it. Sanity check: tell an LLM the plan and see whether it best-responds.
 4. **Learning LLM attackers (the main contribution).** LLMs play repeated rounds, see only past audit outcomes, and choose targets. Measure the defender's gain from the LP-optimal plan over simple rules.
 
+## License
+
+MIT. See [LICENSE](LICENSE).
+
 ## Citing
 
 If this work is useful to you, please cite the repository. A paper is planned; this section will be updated when one exists.

@@ -16,12 +16,11 @@ from pathlib import Path
 from auditgame.game import AuditGame
 
 
-def game_from_parameters(path: str | Path = "data/task_types.yaml", variant: str = "central",
-                         penalty: float = 50.0, budget: float = 2.0) -> AuditGame:
+def game_from_parameters(path: str | Path, variant: str, penalty: float, budget: float) -> AuditGame:
     """Build an ``AuditGame`` from the task-type parameter file.
 
     ``variant`` selects the "low", "central" or "high" value of every parameter.
-    ``penalty`` is what a caught attacker loses (K in the design notes) and
+    ``penalty`` is what a caught attacker loses and
     ``budget`` the expected number of audits per round.
 
     Hint: start with expected damage if an attack goes unaudited, then ask what

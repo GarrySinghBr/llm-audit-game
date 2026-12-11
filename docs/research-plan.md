@@ -1,6 +1,6 @@
 # Research plan
 
-This page gives the research question, the reasoning behind it and the plan of work. The detailed experimental design (conditions, sample sizes, statistical models and budget) is in [experiment-design.md](experiment-design.md) once it is published.
+This page gives the research question, the reasoning behind it and the plan of work.
 
 ## Motivation
 

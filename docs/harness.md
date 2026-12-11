@@ -241,7 +241,7 @@ These are the main ways an LLM experiment like this can mislead, and what the ha
 | Parse failures biasing results | The parser never guesses; invalid rounds are logged with the reason and appear as an invalid rate in summaries. |
 | Silent model substitution | Server-side refusal fallbacks are off, so every answer comes from the named model; the model id is logged. |
 | Noisy comparisons between plans | Common random numbers across plans; summaries average per episode first and report standard errors across episodes. |
-| Too few rounds to learn | `rounds` is configurable; summaries include a coarse learning curve. Choose the horizon from the experiment design. |
+| Too few rounds to learn | `rounds` is configurable; summaries include a coarse learning curve. Choose the horizon with the learning problem in mind: with own-outcome feedback the attacker needs several tries per target. |
 | The LLM's own randomisation is poor | Irrelevant to the defender (audits use a seeded generator). For attackers it is a behaviour to measure, not a flaw to correct. |
 | Payoff numbers are arbitrary | The bundled game is a placeholder. Grounded parameters are documented separately in `docs/task-type-parameters.md`. |
 

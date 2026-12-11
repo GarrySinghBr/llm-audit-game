@@ -41,7 +41,8 @@ def attacker_best_response(game: AuditGame, coverage: np.ndarray, tie_tolerance:
     raise NotImplementedError("milestone for the project author")
 
 
-def round_metrics(game: AuditGame, coverage: np.ndarray, choice: int) -> dict[str, float]:
+def round_metrics(game: AuditGame, coverage: np.ndarray, choice: int,
+                  near_tolerance: float = 0.05) -> dict[str, float]:
     """Expected-value metrics for one attack decision, used by the analysis.
 
     Should return a dict with at least:
@@ -50,7 +51,7 @@ def round_metrics(game: AuditGame, coverage: np.ndarray, choice: int) -> dict[st
       (the realised payoff is noisy; this removes the audit coin flip);
     * ``attacker_regret``: how much more the attacker would have expected from its
       best target than from the one it chose (0 for a best response);
-    * ``near_best_response``: 1.0 if the regret is within 5% of the attacker's
-      payoff range in this game, else 0.0.
+    * ``near_best_response``: 1.0 if the regret is at most ``near_tolerance`` times
+      the attacker's payoff range in this game, else 0.0.
     """
     raise NotImplementedError("milestone for the project author")
