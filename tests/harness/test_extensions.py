@@ -88,3 +88,11 @@ def test_interleaved_and_grouped_orders_both_complete(tmp_path):
         assert len(list((run_dir / "episodes").glob("*.jsonl"))) == 8
     with pytest.raises(ValueError, match="execution_order"):
         make_config(tmp_path, [{"name": "r", "kind": "random"}], execution_order="sideways")
+
+
+def test_oracle_attacker_waits_for_the_best_response_milestone(tmp_path):
+    from auditgame.harness.runner import PlanError
+
+    cfg = make_config(tmp_path, [{"name": "oracle", "kind": "oracle"}], rounds=2)
+    with pytest.raises(PlanError, match="attacker_best_response"):
+        run_experiment(cfg, log=lambda _: None)

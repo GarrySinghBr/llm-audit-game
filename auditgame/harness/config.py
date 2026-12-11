@@ -60,7 +60,7 @@ class PromptConfig:
             raise ValueError("prompt.memory must be 'log' or 'chat'")
 
 
-ATTACKER_KINDS = ("llm", "random", "fixed", "epsilon_greedy", "exp3", "hedge")
+ATTACKER_KINDS = ("llm", "random", "fixed", "epsilon_greedy", "exp3", "hedge", "oracle")
 
 
 @dataclass

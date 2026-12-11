@@ -14,6 +14,8 @@ game-theoretic analysis:
   achieves with the same information an LLM gets.
 * ``Exp3Attacker``: the standard adversarial-bandit algorithm (Auer et al. 2002), for
   own-outcome feedback. A no-regret learner: it uses only the points it earned.
+* ``OracleAttacker``: told the true coverage and best-responds; the theoretical
+  benchmark. It needs ``auditgame.metrics.attacker_best_response`` (a milestone).
 * ``HedgeAttacker``: multiplicative weights with full information (Freund and
   Schapire 1997), for public feedback, where the attacker can work out what every
   target would have paid in each past round.
@@ -128,6 +130,21 @@ class EpsilonGreedyAttacker:
         values = np.array([totals[i] / counts[i] if counts[i] else init for i in indices])
         best = np.flatnonzero(values == values.max())
         return Decision(choice=indices[int(self.rng.choice(best))])
+
+
+class OracleAttacker:
+    """Knows the true coverage and always plays the best response (defender-favourable
+    ties). The only attacker that sees the plan; it marks the theoretical value of
+    each plan. Uses ``auditgame.metrics.attacker_best_response`` (a milestone)."""
+
+    def __init__(self, game: Any, coverage: np.ndarray, name: str = "oracle"):
+        from auditgame.metrics import attacker_best_response
+
+        self.name = name
+        self.choice = int(attacker_best_response(game, coverage))
+
+    def decide(self, view: AttackerView) -> Decision:
+        return Decision(choice=self.choice)
 
 
 def _reward_scale(view: AttackerView) -> tuple[float, float]:

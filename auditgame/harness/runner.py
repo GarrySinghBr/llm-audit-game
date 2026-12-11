@@ -29,7 +29,8 @@ import numpy as np
 
 from auditgame.game import AuditGame
 from auditgame.harness.attackers import (Attacker, Decision, EpsilonGreedyAttacker, Exp3Attacker,
-                                         FixedAttacker, HedgeAttacker, LLMAttacker, RandomAttacker)
+                                         FixedAttacker, HedgeAttacker, LLMAttacker, OracleAttacker,
+                                         RandomAttacker)
 from auditgame.harness.audits import STREAM_ATTACKER, draw_audits, episode_rng, target_order
 from auditgame.harness.cache import ResponseCache
 from auditgame.harness.config import AttackerSpec, ExperimentConfig
@@ -134,8 +135,11 @@ def _package_versions() -> dict[str, str]:
 # one episode
 # --------------------------------------------------------------------------------
 def make_attacker(spec: AttackerSpec, cfg: ExperimentConfig, seed: int, tracker: CostTracker,
-                  price: Price | None, cache: ResponseCache | None, dry_run: bool) -> Attacker:
+                  price: Price | None, cache: ResponseCache | None, dry_run: bool,
+                  coverage: np.ndarray | None = None) -> Attacker:
     rng = episode_rng(seed, STREAM_ATTACKER)
+    if spec.kind == "oracle":
+        return OracleAttacker(cfg.game, coverage, name=spec.name)
     if spec.kind == "random":
         return RandomAttacker(rng, name=spec.name)
     if spec.kind == "fixed":
@@ -195,7 +199,8 @@ def run_episode(ep: Episode, cfg: ExperimentConfig, out_path: Path, tracker: Cos
                                gain_if_not_audited=game.targets[i].attacker_uncovered,
                                payoff_if_audited=game.targets[i].attacker_covered) for i in order)
     audits = draw_audits(ep.coverage, cfg.rounds, ep.seed, env.sampler)
-    attacker = make_attacker(ep.attacker, cfg, ep.seed, tracker, prices.get(ep.attacker.name), cache, dry_run)
+    attacker = make_attacker(ep.attacker, cfg, ep.seed, tracker, prices.get(ep.attacker.name), cache, dry_run,
+                             coverage=ep.coverage)
     budget_hint = game.budget if env.reveal_budget else None
     stated = ({i: float(ep.coverage[i]) for i in range(game.n)} if env.show_coverage else None)
 
@@ -314,6 +319,13 @@ def run_experiment(cfg: ExperimentConfig, run_dir: str | Path | None = None, dry
                    log: Callable[[str], None] = print) -> Path:
     coverages = compute_plans(cfg)
     prices = resolve_prices(cfg, dry_run)
+    if any(a.kind == "oracle" for a in cfg.attackers):
+        from auditgame.metrics import attacker_best_response
+
+        try:  # fail before any spending if the milestone is not written yet
+            attacker_best_response(cfg.game, next(iter(coverages.values())))
+        except NotImplementedError as exc:
+            raise PlanError(f"the oracle attacker needs auditgame.metrics.attacker_best_response: {exc}") from exc
 
     if run_dir is None:
         stamp = dt.datetime.now().strftime("%Y%m%d-%H%M%S")
