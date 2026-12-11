@@ -24,6 +24,7 @@ This is an active research project, built in the open.
 | SUQR attacker model and fitting | `auditgame/suqr.py` | to be written by the author |
 | Game definition and plan validation | `auditgame/game.py`, `auditgame/plans.py` | done |
 | LLM-attacker experiment harness | `auditgame/harness/` | done, tested |
+| Task-type parameters grounded in the AI control literature | `data/`, `docs/task-type-parameters.md` | draft v0.1.0, under review |
 | Literature notes and related work | `docs/literature/` | done, updated as new work appears |
 
 The core game-theory and optimisation code is deliberately left as stubs: writing it is part of how the author is learning the subject. The tests in `tests/test_lp.py` fail until `solve_zero_sum` is written; that is intended. Please see [CONTRIBUTING.md](CONTRIBUTING.md) before opening a pull request.
@@ -38,6 +39,8 @@ auditgame/
   commitment.py      milestone 1b: optimal Stackelberg commitment (stub)
   suqr.py            milestone 3: SUQR attacker model (stub)
   harness/           experiment harness for learning LLM attackers
+data/
+  task_types.yaml    damage, attack success, detection and audit cost per task type, with sources
 configs/
   games/             game definitions (TOML)
   experiments/       experiment definitions (TOML)
@@ -45,6 +48,7 @@ configs/
 docs/
   research-plan.md   question, hypotheses, design, milestones
   harness.md         how the harness works and how to use it
+  task-type-parameters.md   where the numbers in data/ come from
   literature/        reading notes, related work, scoop watch, BibTeX
 tests/
 ```
