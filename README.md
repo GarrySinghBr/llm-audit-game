@@ -33,23 +33,24 @@ The core game-theory and optimisation code is deliberately left as stubs: writin
 
 ```
 auditgame/
-  game.py            audit game definition, loading, and coverage validation
-  plans.py           defender plans (uniform, fixed, and stubs for the real ones)
-  lp.py              milestone 1: zero-sum games as a linear program (stub)
-  commitment.py      milestone 1b: optimal Stackelberg commitment (stub)
-  suqr.py            milestone 3: SUQR attacker model (stub)
-  harness/           experiment harness for learning LLM attackers
+  game.py                   audit game definition, loading and coverage validation
+  plans.py                  defender plans (uniform, fixed, and stubs for the real ones)
+  lp.py                     milestone 1: zero-sum games as a linear program (stub)
+  commitment.py             milestone 1b: optimal Stackelberg commitment (stub)
+  suqr.py                   milestone 3: SUQR attacker model (stub)
+  harness/                  experiment harness for learning LLM attackers
 data/
-  task_types.yaml    damage, attack success, detection and audit cost per task type, with sources
+  task_types.yaml           damage, attack success, detection and audit cost per task type
+  sources.csv               the sources behind those numbers
 configs/
-  games/             game definitions (TOML)
-  experiments/       experiment definitions (TOML)
-  pricing.toml       model prices used for cost tracking
+  games/                    game definitions (TOML)
+  experiments/              experiment definitions (TOML)
+  pricing.toml              model prices used for cost tracking
 docs/
-  research-plan.md   question, hypotheses, design, milestones
-  harness.md         how the harness works and how to use it
+  research-plan.md          question, reasoning and plan of work
+  harness.md                how the harness works and how to use it
   task-type-parameters.md   where the numbers in data/ come from
-  literature/        reading notes, related work, scoop watch, BibTeX
+  literature/               reading notes, related work, scoop watch, BibTeX
 tests/
 ```
 
